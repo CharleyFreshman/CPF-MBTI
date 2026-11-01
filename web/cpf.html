@@ -85,7 +85,7 @@
 </head>
 <body>
     <div class="container">
-        <h1>🧠客观 MBTI 性格测试</h1>
+        <h1>🧠客观 MBTI 性格测试 - V2</h1>
         <p style="text-align: center; color: #666;">基于CPF心理学模型，探索成长环境与性格的关联。数据仅存本地，请放心作答。</p>
 
         <form id="surveyForm">
@@ -106,18 +106,25 @@
     <script src="mbti_models.js"></script>
     <script src="mbti_predict.js"></script>
     <script>
-        const BOOKS_ENCODE = [0, 0.5, 1, 2, 4];
+        const BOOKS_COUNTS = [0, 50, 100, 200, 400];
         function buildFeatures(d) {
-            const common = [
-                d.gender, d.age, d.city_tier * d.area_type, d.material,
-                BOOKS_ENCODE[d.books], d.guardian_edu, d.culture_req, d.life_skill_req,
-            ];
-            const tail = [d.life_satisfaction, d.life_meaning, d.education, d.peer_recognition,
-                d.family_satisfaction, d.friendship_satisfaction, d.love_satisfaction];
-            if (d.single_parent === 1) {
-                return common.concat([1, d.guardian_a_ie, d.guardian_a_ft]).concat(tail);
-            }
-            return common.concat([d.guardian_a_ie, d.guardian_a_ft, d.guardian_b_ie || 0, d.guardian_b_ft || 0]).concat(tail);
+            return {
+                '性别': d.gender, '年龄': d.age,
+                '常住地经济': d.city_tier * d.area_type,
+                '物质条件': d.material,
+                '藏书总量': BOOKS_COUNTS[d.books],
+                '监护人学历': d.guardian_edu,
+                '文化知识': d.culture_req, '生活技能': d.life_skill_req,
+                '是否单亲': d.single_parent,
+                '监A：I/E': d.guardian_a_ie, '监A：F/T': d.guardian_a_ft,
+                '监B：I/E': d.guardian_b_ie || 0, '监B：F/T': d.guardian_b_ft || 0,
+                '第一学历': d.education,
+                '生活满意度': d.life_satisfaction, '人生意义': d.life_meaning,
+                '他人认可度': d.peer_recognition,
+                '亲情满意度': d.family_satisfaction,
+                '友情满意度': d.friendship_satisfaction,
+                '爱情满意度': d.love_satisfaction,
+            };
         }
 
         const questions = [
@@ -148,7 +155,7 @@
                 ['低', 1], ['较低', 2], ['中', 3], ['较高', 4], ['高', 5]
             ]},
             { key: 'single_parent', text: '是否单亲家庭', options: [['否', 0], ['是', 1]] },
-            { type: 'note', text: '📋监护人按重要程度排序：A为主要监护人，B为次要监护人' },
+            { type: 'note', text: '📋监护人按重要程度排序：A 大于 B' },
             { key: 'guardian_a_ie', text: '监护人A 性格倾向', options: [['内向', 0], ['外向', 1]] },
             { key: 'guardian_a_ft', text: '监护人A 决策倾向', options: [['感性', 0], ['理性', 1]] },
             { key: 'guardian_b_ie', text: '监护人B 性格倾向', showIf: { key: 'single_parent', val: 0 }, options: [['内向', 0], ['外向', 1]] },

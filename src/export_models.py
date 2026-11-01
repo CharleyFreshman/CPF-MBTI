@@ -3,7 +3,12 @@ import json
 import numpy as np
 import pandas as pd
 
-MODEL_DIR = 'models/'
+from pathlib import Path
+
+from BackEnd import calc_weight
+
+ROOT = Path(__file__).resolve().parents[1]
+MODEL_DIR = str(ROOT / 'models') + '/'
 SETS = [('two_parent', f'{MODEL_DIR}two_parent'), ('single_parent', f'{MODEL_DIR}single_parent')]
 MODEL_NAMES = ['KNN', '逻辑回归', '朴素贝叶斯', '决策树']
 LABELS = ['I/E', 'N/S', 'F/T', 'P/J']
@@ -40,7 +45,8 @@ for set_name, sdir in SETS:
         'models': {},
     }
     for label in LABELS:
-        w = {m: float(cv.loc[m, f'{label}_acc']) for m in MODEL_NAMES}
+        w = {m: calc_weight(float(cv.loc[m, f'{label}_acc']), float(cv.loc[m, f'{label}_std']))
+             for m in MODEL_NAMES}
         tot = sum(w.values())
         w = {m: w[m] / tot for m in w}
         sd['models'][label] = {'weights': w}
@@ -62,7 +68,7 @@ for set_name, sdir in SETS:
             sd['models'][label][m] = e
     out[set_name] = sd
 
-with open('mbti_models.js', 'w', encoding='utf-8') as f:
+with open(ROOT / 'web' / 'mbti_models.js', 'w', encoding='utf-8') as f:
     f.write('window.MBTI_MODELS = ')
     json.dump(out, f, ensure_ascii=False)
     f.write(';\n')

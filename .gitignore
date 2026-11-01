@@ -1,4 +1,6 @@
 __pycache__/
+.screenshots/
 *.pyc
 upload-to-github.js
+CPF_Model.txt
 上传.bat

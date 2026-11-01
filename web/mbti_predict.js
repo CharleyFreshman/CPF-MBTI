@@ -79,7 +79,20 @@
 
     window.predictMBTI = function (rawFeatures, singleParent) {
         const set = singleParent ? MBTI_MODELS.single_parent : MBTI_MODELS.two_parent;
-        const xs = scaleInput(rawFeatures, set.scaler_mean, set.scaler_scale);
+        let raw;
+        if (Array.isArray(rawFeatures)) {
+            if (rawFeatures.length !== set.feature_names.length) {
+                throw new Error(`特征数量不匹配: 期望 ${set.feature_names.length}, 得到 ${rawFeatures.length}`);
+            }
+            raw = rawFeatures;
+        } else {
+            // 按特征名对齐；缺名直接报错，避免静默补 0 导致错位
+            const missing = set.feature_names.filter(n => rawFeatures[n] === undefined);
+            if (missing.length) throw new Error(`缺少特征: ${missing.join(', ')}`);
+            raw = set.feature_names.map(n => Number(rawFeatures[n]));
+        }
+        const xs = scaleInput(raw, set.scaler_mean, set.scaler_scale);
+        if (xs.some(v => !Number.isFinite(v))) throw new Error('特征值无效，推理中止');
         const predictions = {}, detailed = {};
         for (const label of set.labels) {
             const r = predictLabel(set.models, label, xs);
