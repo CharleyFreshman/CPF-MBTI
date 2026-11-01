@@ -290,6 +290,25 @@
             return { bg: '#e8f5e9', accent: '#4CAF50', text: '#1b5e20' };
         }
 
+        const FLIP = { I: 'E', E: 'I', N: 'S', S: 'N', F: 'T', T: 'F', P: 'J', J: 'P' };
+
+        // 最模糊的两个维度各翻转一次；得分 = 翻转后的总体置信度（与顶部同口径）
+        function alternativeTypes(result) {
+            const preds = result.predictions || {};
+            const keys = ['I/E', 'N/S', 'F/T', 'P/J'].filter(k => preds[k]);
+            if (keys.length < 2) return [];
+            const confs = keys.map(k => preds[k].confidence);
+            const types = keys.map(k => preds[k].type);
+            const total = confs.reduce((a, b) => a + b, 0);
+            return keys.map((_, i) => i)
+                .sort((a, b) => confs[a] - confs[b])
+                .slice(0, 2)
+                .map(i => ({
+                    type: types.map((t, j) => (j === i ? FLIP[t] : t)).join(''),
+                    score: (total - confs[i] + (1 - confs[i])) / keys.length,
+                }));
+        }
+
         function displayResults(result) {
             const resultDiv = document.getElementById('result');
             const content = document.getElementById('resultContent');
@@ -307,9 +326,14 @@
             resultDiv.style.setProperty('--theme-accent', theme.accent);
             resultDiv.style.setProperty('--theme-text', theme.text);
 
+            const alts = alternativeTypes(result);
             let html = `<div style="text-align:center;margin:10px 0;">
                 <div class="mbti-big">${result.mbti_type || ''}</div>
-                <div style="color:#666;">MBTI 类型 · 总体置信度 ${(result.confidence * 100).toFixed(1)}%</div>
+                <div style="color:#666;font-size:16px;">MBTI 类型 · 总体置信度 ${(result.confidence * 100).toFixed(1)}%</div>
+                ${alts.length ? `<div style="margin-top:10px;font-size:12px;color:#666;white-space:nowrap;">其他可能类型：${alts.map(a =>
+                    `<span title="替换模糊维度后总体置信度 ${(a.score * 100).toFixed(1)}%"
+                        style="display:inline-block;margin:0 3px;padding:2px 9px;background:#f4f4f4;border-radius:12px;font-size:12px;color:#555;letter-spacing:1px;">${a.type}
+                        <span style="color:#999;">${(a.score * 100).toFixed(1)}%</span></span>`).join('')}</div>` : ''}
             </div>`;
 
             axes.forEach(ax => {
