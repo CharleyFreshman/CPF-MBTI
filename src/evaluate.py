@@ -24,6 +24,18 @@ from BackEnd import MODEL_NAMES, LABEL_NAMES, calc_weight, build_two_parent_xy, 
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# 两套学历定义不一致，换算到共同口径（见 CPF_Model.txt）
+# 共享层级 1~10：小学/初中/高中/中专/大专/本科/211/985/C9/研究生
+EDU_RUNG = {
+    '监护人学历': {1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 10},
+    '第一学历': {1: 4, 2: 5, 3: 6, 4: 6, 5: 7, 6: 8, 7: 9},
+}
+# 受教育年限（用于求比）
+EDU_YEAR = {
+    '监护人学历': {1: 6, 2: 9, 3: 12, 4: 12, 5: 15, 6: 16, 7: 19},
+    '第一学历': {1: 12, 2: 15, 3: 16, 4: 16, 5: 16, 6: 16, 7: 16},
+}
+
 
 def make_model(name):
     # 与 BackEnd 完全一致，不改超参
@@ -145,12 +157,43 @@ def main():
     ap.add_argument('--inner', type=int, default=3)
     ap.add_argument('--perms', type=int, default=100)
     ap.add_argument('--seed', type=int, default=666)
+    ap.add_argument('--drop', default='', help='逗号分隔，评估时额外剔除的列名')
+    ap.add_argument('--matmul', action='store_true',
+                    help='物质条件相对同学，按 3→1 归一后乘进常住地经济')
+    ap.add_argument('--satbase', default='',
+                    help='SAT 六项各减去该列做个体中心化；基线列在特征中则去掉')
+    ap.add_argument('--edurel', default='', choices=['', 'diff', 'ratio'],
+                    help='第一学历换算成代际相对量：diff=共享层级差，ratio=受教育年限比')
     ap.add_argument('--out', default=str(ROOT / 'reports' / 'eval_results.csv'))
     args = ap.parse_args()
 
     data = pd.read_csv(ROOT / 'data' / 'MBTI.csv')
     X2, y2 = build_two_parent_xy(data)
     X1, y1 = build_single_parent_xy(data)
+    if args.matmul:
+        for X in (X2, X1):
+            X['常住地经济'] = X['常住地经济'] * X['物质条件'] / 3.0
+            X.drop(columns=['物质条件'], inplace=True)
+    if args.satbase:
+        sat_cols = ['生活满意度', '人生意义', '他人认可度', '亲情满意度', '友情满意度', '爱情满意度']
+        for X in (X2, X1):
+            base = data.loc[X.index, args.satbase]
+            for c in sat_cols:
+                X[c] = X[c] - base
+            if args.satbase in X.columns:
+                X.drop(columns=[args.satbase], inplace=True)
+    if args.edurel:
+        table = EDU_RUNG if args.edurel == 'diff' else EDU_YEAR
+        name = '第一学历代际差' if args.edurel == 'diff' else '第一学历年限比'
+        for X in (X2, X1):
+            g = X['监护人学历'].map(table['监护人学历']).astype(float)
+            s = X['第一学历'].map(table['第一学历']).astype(float)
+            X[name] = s - g if args.edurel == 'diff' else s / g
+            X.drop(columns=['第一学历'], inplace=True)
+    drop = [c for c in args.drop.split(',') if c in X2.columns or c in X1.columns]
+    if drop:
+        X2, X1 = X2.drop(columns=[c for c in drop if c in X2.columns]), \
+                 X1.drop(columns=[c for c in drop if c in X1.columns])
     print(f"two_parent: n={len(X2)}, feat={X2.shape[1]} | single_parent: n={len(X1)}, feat={X1.shape[1]}")
 
     df = pd.concat([run('two_parent', X2, y2, args),

@@ -15,15 +15,14 @@ from evaluate import nested_eval, perm_test
 ROOT = Path(__file__).resolve().parents[1]
 
 GUARD = ['监A：I/E', '监A：F/T', '监B：I/E', '监B：F/T']
-DEMO = ['性别', '年龄', '常住地', '常住区域']
-ECON = ['常住地经济', '物质条件', '藏书总量', '监护人学历', '第一学历']
+DEMO = ['性别', '年龄']
+ECON = ['物质条件', '常住地经济', '藏书总量', '监护人学历']
 CULT = ['藏书总量', '文化知识', '生活技能', '监护人学历', '第一学历']
 SAT = ['生活满意度', '人生意义', '他人认可度', '亲情满意度', '友情满意度', '爱情满意度']
 
 # tag -> (说明, 规则)；None=保留全部特征（基线），('drop', xs)=剔除，('pick', xs)=只保留
 SUBSETS = {
     'all': ('全部特征（基线）', None),
-    'no_guard': ('去监护人 MBTI（去标签代理）', ('drop', GUARD)),
     'no_flag': ('去是否单亲', ('drop', ['是否单亲'])),
     'econ': ('经济核心', ('pick', ECON)),
     'culture': ('文化资本', ('pick', CULT)),
